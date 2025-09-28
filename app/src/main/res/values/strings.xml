@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">Diario_de_classe</string>
+    <string name="expand_description">Expandir</string>
+    <string name="label_username">Email...</string>
+    <string name="label_password">Senha...</string>
+    <string name="button_login">Entrar</string>
+
+</resources>
