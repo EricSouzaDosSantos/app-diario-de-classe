@@ -1,16 +1,25 @@
 package com.example.diario_de_classe.ui.login
 
+import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.ViewModel
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.diario_de_classe.data.LocalUserRepository
+import com.example.diario_de_classe.data.api.ApiService
+import com.example.diario_de_classe.data.api.LoginRequest
+import com.example.diario_de_classe.data.api.RetrofitClient
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
-class LoginViewModel : ViewModel() {
+class LoginViewModel(application: Application) : AndroidViewModel(application) {
 
+    private val apiService: ApiService = RetrofitClient.apiService
+    private val localUserRepository = LocalUserRepository(application)
     private val _uiState = MutableStateFlow(LoginUiState())
     val uiState: StateFlow<LoginUiState> = _uiState.asStateFlow()
 
@@ -20,62 +29,99 @@ class LoginViewModel : ViewModel() {
     var password by mutableStateOf("")
         private set
 
-    private var useWords: MutableSet<String> = mutableSetOf()
-    private lateinit var currentWord: String
-
     init {
     }
 
     fun resetLogin() {
-        useWords.clear()
         reset()
     }
 
     fun updateLogin(login: String) {
         this.login = login
-        _uiState.value = _uiState.value.copy(login = login)
-    reset()
+        _uiState.update { it.copy(email = login, errorEmailOrPassword = false) }
     }
 
     fun updatePassword(password: String) {
         this.password = password
-        _uiState.value = _uiState.value.copy(password = password)
-    reset()
+        _uiState.update { it.copy(password = password, errorEmailOrPassword = false) }
     }
 
     fun login() {
-        val isValid = validateLogin(login, password)
-        if (isValid) {
+        if (login.isBlank() || password.isBlank()) {
             _uiState.update { currentState ->
-                currentState.copy(loginSucess = true)
+                currentState.copy(
+                    errorEmailOrPassword = true,
+                    labelLogin = "Preencha todos os campos",
+                    labelPassword = "Preencha todos os campos",
+                    loginSucess = false,
+                    isLoading = false
+                )
+            }
+            return
+        }
+
+        _uiState.update { it.copy(isLoading = true, errorEmailOrPassword = false) }
+
+        viewModelScope.launch {
+            try {
+                // Tenta fazer login via API primeiro
+                val request = LoginRequest(email = login, password = password)
+                val response = apiService.login(request)
+                
+                if (response.isSuccessful && response.body()?.success == true) {
+                    _uiState.update { currentState ->
+                        currentState.copy(
+                            loginSucess = true,
+                            errorEmailOrPassword = false,
+                            labelLogin = "",
+                            labelPassword = "",
+                            isLoading = false
+                        )
+                    }
+                } else {
+                    tryLocalLogin()
+                }
+            } catch (e: Exception) {
+                tryLocalLogin()
+            }
+        }
+    }
+    
+    private fun tryLocalLogin() {
+        if (localUserRepository.validateLogin(login, password)) {
+            _uiState.update { currentState ->
+                currentState.copy(
+                    loginSucess = true,
+                    errorEmailOrPassword = false,
+                    labelLogin = "",
+                    labelPassword = "",
+                    isLoading = false
+                )
             }
         } else {
             _uiState.update { currentState ->
                 currentState.copy(
                     errorEmailOrPassword = true,
-                    labelLogin = "Usuário ou senha inválidos",
-                    labelPassword = "Usuário ou senha inválidos",
-                    loginSucess = false
+                    labelLogin = "Email ou senha inválidos",
+                    labelPassword = "Email ou senha inválidos",
+                    loginSucess = false,
+                    isLoading = false
                 )
             }
         }
     }
 
-fun reset(){
+    fun reset() {
         _uiState.update {
             currentState -> currentState.copy(
-                login = "",
+                email = "",
                 password = "",
                 errorEmailOrPassword = false,
                 labelLogin = "",
                 labelPassword = "",
-                loginSucess = false
+                loginSucess = false,
+                isLoading = false
             )
         }
-}
-
-    fun validateLogin(login: String, password: String): Boolean {
-        return login == "user" && password == "password"
     }
-
 }

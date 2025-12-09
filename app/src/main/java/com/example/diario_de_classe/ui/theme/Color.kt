@@ -251,7 +251,6 @@ val LightColorScheme = lightColorScheme(
     inversePrimary = inversePrimaryLight,
 )
 
-// Esquema de Cores Escuro
 val DarkColorScheme = darkColorScheme(
     primary = primaryDark,
     onPrimary = onPrimaryDark,

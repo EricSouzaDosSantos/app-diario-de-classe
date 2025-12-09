@@ -1,7 +1,12 @@
 package com.example.diario_de_classe.data
 
+import android.net.Uri
+
+
 data class Student(
     val name: String,
+    val email: String,
+    val password: String,
     val course: String,
-    val photo: Int
+    val photo: Uri? = null
 )
